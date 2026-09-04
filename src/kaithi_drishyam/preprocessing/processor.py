@@ -10,6 +10,7 @@ import numpy as np
 from loguru import logger
 
 from kaithi_drishyam.config import settings
+from kaithi_drishyam.document_io import SUPPORTED_IMAGE_FORMATS
 from kaithi_drishyam.preprocessing.models import ProcessedImage
 from kaithi_drishyam.preprocessing.bhashini_client import BhashiniUdyatClient, BhashiniAPIError
 
@@ -25,7 +26,7 @@ class DocumentProcessor:
     5. Border artifact removal
     """
 
-    SUPPORTED_FORMATS = {".jpg", ".jpeg", ".png", ".tiff", ".tif"}
+    SUPPORTED_FORMATS = SUPPORTED_IMAGE_FORMATS
     MAX_SKEW_ANGLE = settings.max_skew_angle
 
     def __init__(self, use_bhashini_denoiser: bool = True):

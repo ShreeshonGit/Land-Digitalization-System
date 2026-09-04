@@ -2,25 +2,30 @@
 
 from __future__ import annotations
 
-import io
-import time
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Optional
 
-import cv2
-import numpy as np
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from loguru import logger
 
 from kaithi_drishyam.config import settings
-from kaithi_drishyam.pipeline import DocumentPipeline, DocumentResult
+from kaithi_drishyam.document_io import (
+    SUPPORTED_DOCUMENT_FORMATS,
+    DocumentLoadError,
+    decode_uploaded_document,
+)
+from kaithi_drishyam.pipeline import DocumentPipeline
+from kaithi_drishyam.recognition import MultilingualOCRError
 
 
 app = FastAPI(
     title="Kaithi-Drishyam OCR API",
-    description="REST API for historical Kaithi script land record digitization and Hindi modernization",
+    description=(
+        "REST API for historical Kaithi script land record digitization "
+        "and Hindi modernization"
+    ),
     version="0.1.0",
 )
 
@@ -52,6 +57,8 @@ class TextLineResponse(BaseModel):
 class ProcessResponse(BaseModel):
     status: str = "success"
     filename: str
+    page_count: int
+    language_mode: str
     detected_lines_count: int
     raw_kaithi_text: str
     devanagari_text: str
@@ -79,39 +86,35 @@ async def process_document(
     apply_deskew: bool = Form(default=True),
     apply_denoising: bool = Form(default=True),
     apply_modernization: bool = Form(default=True),
+    language_mode: str = Form(default="auto"),
 ):
     """Upload and digitize a historical Kaithi document image."""
-    supported_suffixes = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
     file_suffix = Path(file.filename or "doc.png").suffix.lower()
-    if file_suffix not in supported_suffixes:
+    if file_suffix not in SUPPORTED_DOCUMENT_FORMATS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported format '{file_suffix}'. Supported: {list(supported_suffixes)}",
+            detail=(
+                f"Unsupported format '{file_suffix}'. "
+                f"Supported: {sorted(SUPPORTED_DOCUMENT_FORMATS)}"
+            ),
+        )
+    if language_mode not in {"auto", "kaithi", "multilingual"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="language_mode must be one of: auto, kaithi, multilingual",
         )
 
     try:
         content = await file.read()
-        file_size_mb = len(content) / (1024 * 1024)
-        if file_size_mb > settings.max_image_size_mb:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Image size {file_size_mb:.1f}MB exceeds limit {settings.max_image_size_mb}MB",
-            )
-
-        nparr = np.frombuffer(content, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        if img is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Could not decode image file.",
-            )
+        loaded = decode_uploaded_document(file.filename or "document", content)
 
         pipeline = get_pipeline()
         doc_result = pipeline.process(
-            image=img,
+            image=loaded,
             apply_deskew=apply_deskew,
             apply_denoising=apply_denoising,
             apply_modernization=apply_modernization,
+            language_mode=language_mode,
         )
 
         detected_lines = [
@@ -129,6 +132,8 @@ async def process_document(
 
         return ProcessResponse(
             filename=file.filename or "document",
+            page_count=doc_result.page_count,
+            language_mode=doc_result.source_language_mode,
             detected_lines_count=len(doc_result.processed_lines),
             raw_kaithi_text=raw_kaithi,
             devanagari_text=devanagari,
@@ -141,6 +146,16 @@ async def process_document(
 
     except HTTPException:
         raise
+    except DocumentLoadError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    except MultilingualOCRError as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                f"{e} Install Tesseract OCR with eng/hin language packs "
+                "for multilingual mode."
+            ),
+        )
     except Exception as e:
         logger.error(f"Error processing image: {e}")
         raise HTTPException(

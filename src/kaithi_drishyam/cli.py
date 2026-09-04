@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from loguru import logger
+from kaithi_drishyam.recognition import MultilingualOCRError
 
 
 def main() -> int:
@@ -27,6 +28,12 @@ def main() -> int:
         choices=["text", "json"],
         default="text",
         help="Output format (default: text)",
+    )
+    process_parser.add_argument(
+        "--language-mode",
+        choices=["auto", "kaithi", "multilingual"],
+        default="auto",
+        help="OCR mode: auto, kaithi, or multilingual Latin/Devanagari (default: auto)",
     )
 
     # Server command
@@ -87,12 +94,22 @@ def _process_document(args: argparse.Namespace) -> int:
 
     logger.info(f"Processing document: {args.image}")
     pipeline = DocumentPipeline(use_gpu=False, use_bhashini_denoiser=False)
-    result = pipeline.process(args.image)
+    try:
+        result = pipeline.process(args.image, language_mode=args.language_mode)
+    except MultilingualOCRError as exc:
+        logger.error(str(exc))
+        logger.error("Install Tesseract OCR with the eng/hin language packs for multilingual mode.")
+        return 1
+    except RuntimeError as exc:
+        logger.error(str(exc))
+        return 1
 
     if args.format == "json":
         output_data = {
             "file": str(args.image),
             "lines_detected": len(result.processed_lines),
+            "page_count": result.page_count,
+            "language_mode": result.source_language_mode,
             "devanagari_text": result.transliteration_result.devanagari_text,
             "modern_hindi_text": result.final_text,
             "legal_mappings": result.transliteration_result.legal_term_mappings,

@@ -42,9 +42,6 @@ dependencies = [
     "numpy>=1.24.0",
     "pandas>=2.0.0",
 
-    # Language Model
-    "kenlm>=0.2.0",
-
     # Web Framework
     "fastapi>=0.100.0",
     "uvicorn[standard]>=0.23.0",
@@ -53,6 +50,8 @@ dependencies = [
     # Document Export
     "python-docx>=0.8.11",
     "reportlab>=4.0.0",
+    "PyMuPDF>=1.24.0",
+    "pytesseract>=0.3.10",
 
     # HTTP Client (for Bhashini API)
     "httpx>=0.24.0",
@@ -89,6 +88,10 @@ dev = [
 gpu = [
     "torch>=2.0.0",
     "torchvision>=0.15.0",
+]
+
+kenlm = [
+    "kenlm>=0.2.0",
 ]
 
 [project.scripts]

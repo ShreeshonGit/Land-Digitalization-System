@@ -107,11 +107,17 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv*/
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Temporary / test artifacts
+.test-tmp/
+*_response.json
+sample_test_doc.png
 
 # Spyder project settings
 .spyderproject

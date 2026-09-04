@@ -13,7 +13,7 @@ This repository contains the complete end-to-end implementation for:
 - **Transliteration Engine**: 1-to-1 Unicode character mapping from Kaithi (`U+11080`-`U+110CF`) to Devanagari with historical ligature handling (100% offline).
 - **Legal Revenue Glossary**: Curated land records dictionary (*Mauza*, *Khesra*, *Zamin*, *Jamabandi*, *Khata*, etc.) with legal meaning preservation.
 - **Contextual Correction & Modernization**: Cursive confusion analysis, n-gram probability correction, and proper noun/plot ID preservation.
-- **FastAPI REST API Server**: Image upload, format validation, and structured JSON results (`/process`, `/health`).
+- **FastAPI REST API Server**: Image/PDF upload, format validation, multilingual OCR mode routing, and structured JSON results (`/process`, `/health`).
 - **Streamlit Web Portal**: Interactive UI with split-screen image/text view, editable output, and Word (.docx) / PDF export.
 - **End-to-End Pipeline**: Unified `DocumentPipeline` connecting all phases seamlessly.
 
@@ -33,7 +33,7 @@ uvicorn kaithi_drishyam.api.main:app --port 8000
 
 ### 3. CLI Document Processing
 ```bash
-kaithi-drishyam process path/to/document.png --format json -o output.json
+kaithi-drishyam process path/to/document.pdf --language-mode auto --format json -o output.json
 ```
 
 ## Tests
@@ -59,3 +59,6 @@ tasks.md                 Implementation task plan
 ## Configuration
 
 Copy `.env.example` and provide the required credentials locally. Do not commit real credentials.
+
+For multilingual English/Hindi OCR, install Tesseract OCR on the host and include the required
+language packs (`eng`, `hin`). PDF input uses PyMuPDF from the Python dependencies.

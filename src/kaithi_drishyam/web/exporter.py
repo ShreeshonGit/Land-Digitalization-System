@@ -27,6 +27,8 @@ class DocumentExporter:
         # Metadata
         doc.add_paragraph(f"मूल दस्तावेज़ (Source Document): {result.original_image_path}")
         doc.add_paragraph(f"प्रसंस्करण समय (Processing Time): {result.processing_time:.2f} सेकंड")
+        doc.add_paragraph(f"पृष्ठ (Pages): {result.page_count}")
+        doc.add_paragraph(f"OCR मोड (OCR Mode): {result.source_language_mode}")
         doc.add_paragraph(f"पहचाने गए टेक्स्ट लाइन (Detected Lines): {len(result.processed_lines)}")
 
         # Modern Hindi Text
@@ -69,6 +71,8 @@ class DocumentExporter:
 
         elements.append(Paragraph(f"<b>File:</b> {result.original_image_path}", styles["Normal"]))
         elements.append(Paragraph(f"<b>Processing Time:</b> {result.processing_time:.2f}s", styles["Normal"]))
+        elements.append(Paragraph(f"<b>Pages:</b> {result.page_count}", styles["Normal"]))
+        elements.append(Paragraph(f"<b>OCR Mode:</b> {result.source_language_mode}", styles["Normal"]))
         elements.append(Paragraph(f"<b>Lines Detected:</b> {len(result.processed_lines)}", styles["Normal"]))
         elements.append(Spacer(1, 16))
 

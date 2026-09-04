@@ -6,9 +6,9 @@ import io
 import tempfile
 from pathlib import Path
 import cv2
-import numpy as np
 import streamlit as st
 
+from kaithi_drishyam.document_io import DocumentLoadError, decode_uploaded_document
 from kaithi_drishyam.pipeline import DocumentPipeline
 from kaithi_drishyam.web.exporter import DocumentExporter
 
@@ -25,20 +25,36 @@ def main():
 
     with st.sidebar:
         st.header("⚙️ Configuration")
+        language_mode = st.selectbox(
+            "OCR Mode",
+            options=["auto", "kaithi", "multilingual"],
+            index=0,
+            help=(
+                "Use multilingual for English/Hindi documents; "
+                "use kaithi for historical Kaithi script."
+            ),
+        )
         apply_deskew = st.checkbox("Deskew Document", value=True)
         apply_denoise = st.checkbox("Noise Reduction (OpenCV)", value=True)
         apply_modernize = st.checkbox("Legal Term Modernization", value=True)
         st.markdown("---")
-        st.info("System running in **100% Offline Mode** (Local PyTorch CRNN + Devanagari Unicode Engine).")
+        st.info(
+            "System running in **100% Offline Mode** "
+            "(Local PyTorch CRNN + Devanagari Unicode Engine)."
+        )
 
     uploaded_file = st.file_uploader(
-        "Upload scanned historical land record (JPEG, PNG, TIFF):",
-        type=["jpg", "jpeg", "png", "tif", "tiff"],
+        "Upload scanned land record (PDF, JPEG, PNG, TIFF):",
+        type=["pdf", "jpg", "jpeg", "png", "tif", "tiff"],
     )
 
     if uploaded_file is not None:
-        file_bytes = np.asarray(bytearray(uploaded_file.read()), dtype=np.uint8)
-        image = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+        try:
+            loaded = decode_uploaded_document(uploaded_file.name, uploaded_file.read())
+        except DocumentLoadError as exc:
+            st.error(str(exc))
+            return
+        image = loaded.pages[0]
 
         col1, col2 = st.columns(2)
 
@@ -50,10 +66,11 @@ def main():
             with st.spinner("Processing through OCR & Modernization Pipeline..."):
                 pipeline = DocumentPipeline(use_gpu=False, use_bhashini_denoiser=False)
                 result = pipeline.process(
-                    image=image,
+                    image=loaded,
                     apply_deskew=apply_deskew,
                     apply_denoising=apply_denoise,
                     apply_modernization=apply_modernize,
+                    language_mode=language_mode,
                 )
 
             with col2:
@@ -74,7 +91,12 @@ def main():
                         for k, v in result.transliteration_result.legal_term_mappings.items()
                     ])
 
-                st.markdown(f"**⏱️ Processing Time:** `{result.processing_time:.2f}s` | **Lines Detected:** `{len(result.processed_lines)}`")
+                st.markdown(
+                    f"**⏱️ Processing Time:** `{result.processing_time:.2f}s` | "
+                    f"**Pages:** `{result.page_count}` | "
+                    f"**Lines Detected:** `{len(result.processed_lines)}` | "
+                    f"**Mode:** `{result.source_language_mode}`"
+                )
 
                 # Export buttons
                 with tempfile.TemporaryDirectory() as tmp_dir:
@@ -85,7 +107,10 @@ def main():
                             label="📥 Download Word (.docx)",
                             data=f.read(),
                             file_name="kaithi_record.docx",
-                            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            mime=(
+                                "application/vnd.openxmlformats-officedocument."
+                                "wordprocessingml.document"
+                            ),
                         )
 
 
