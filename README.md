@@ -4,28 +4,44 @@ Kaithi-Drishyam is an OCR system for digitizing historical Kaithi-script land re
 
 ## Current Status
 
-This repository currently contains the implemented foundation for:
+This repository contains the complete end-to-end implementation for:
 
-- document image preprocessing
-- Bhashini Udyat denoiser API client with fallback behavior
-- text-line segmentation
-- OCR accuracy metric utilities
-- unit and property tests for preprocessing, segmentation, and metrics
+- **Document Preprocessing**: Deskewing (OpenCV Hough Lines), adaptive binarization, border cropping, and dual-mode denoising (Bhashini Udyat API or local Non-local Means fallback).
+- **Text Line Segmentation**: Projection-profile detection with multi-column layout support and reading order preservation.
+- **CRNN Recognition Engine**: PyTorch CRNN (Custom OCR CNN backbone + 2-layer Bidirectional LSTM + CTC loss/decoder).
+- **Synthetic Data Generator**: Authentic Google Noto Sans Kaithi TTF rendering with Albumentations aging effects (ink-bleed, fading, smudges, folds).
+- **Transliteration Engine**: 1-to-1 Unicode character mapping from Kaithi (`U+11080`-`U+110CF`) to Devanagari with historical ligature handling (100% offline).
+- **Legal Revenue Glossary**: Curated land records dictionary (*Mauza*, *Khesra*, *Zamin*, *Jamabandi*, *Khata*, etc.) with legal meaning preservation.
+- **Contextual Correction & Modernization**: Cursive confusion analysis, n-gram probability correction, and proper noun/plot ID preservation.
+- **FastAPI REST API Server**: Image upload, format validation, and structured JSON results (`/process`, `/health`).
+- **Streamlit Web Portal**: Interactive UI with split-screen image/text view, editable output, and Word (.docx) / PDF export.
+- **End-to-End Pipeline**: Unified `DocumentPipeline` connecting all phases seamlessly.
 
-The CRNN recognition engine, transliteration and modernization services, REST API, web interface, and full end-to-end document pipeline are planned but not yet implemented.
+## Quick Start
+
+### 1. Run the Web Interface (Streamlit)
+```bash
+streamlit run src/kaithi_drishyam/web/app.py
+```
+
+### 2. Start the REST API Server
+```bash
+kaithi-drishyam server --port 8000
+# Or directly:
+uvicorn kaithi_drishyam.api.main:app --port 8000
+```
+
+### 3. CLI Document Processing
+```bash
+kaithi-drishyam process path/to/document.png --format json -o output.json
+```
 
 ## Tests
 
-Run the test suite with:
+Run the full unit and property test suite with:
 
 ```bash
 pytest -q
-```
-
-Latest local verification:
-
-```text
-52 passed
 ```
 
 ## Project Layout

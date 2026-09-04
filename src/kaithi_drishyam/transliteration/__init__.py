@@ -1,11 +1,24 @@
-"""
-Transliteration module for Kaithi to Devanagari conversion.
+﻿"""Transliteration and modernization module for Kaithi script land records."""
 
-This module handles:
-- Character-level Kaithi to Devanagari mapping
-- Legal terminology glossary
-- KenLM-based error correction
-- Bhashini NMT integration for modernization
-"""
+from kaithi_drishyam.transliteration.models import TransliterationResult
+from kaithi_drishyam.transliteration.mapper import (
+    KaithiDevanagariMapper,
+    KAITHI_TO_DEVANAGARI_MAP,
+    DEVANAGARI_TO_KAITHI_MAP,
+)
+from kaithi_drishyam.transliteration.glossary import LegalGlossary, GlossaryEntry
+from kaithi_drishyam.transliteration.lm_corrector import LanguageModelCorrector
+from kaithi_drishyam.transliteration.modernizer import ModernizationEngine
+from kaithi_drishyam.transliteration.service import TransliterationService
 
-__all__: list[str] = []
+__all__ = [
+    "TransliterationResult",
+    "KaithiDevanagariMapper",
+    "KAITHI_TO_DEVANAGARI_MAP",
+    "DEVANAGARI_TO_KAITHI_MAP",
+    "LegalGlossary",
+    "GlossaryEntry",
+    "LanguageModelCorrector",
+    "ModernizationEngine",
+    "TransliterationService",
+]

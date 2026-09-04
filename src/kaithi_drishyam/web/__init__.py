@@ -1,11 +1,5 @@
-"""
-Web interface module for Kaithi-Drishyam.
+﻿"""Web interface module for Kaithi-Drishyam."""
 
-This module provides:
-- User-friendly web interface
-- Drag-and-drop image upload
-- Split-screen result display
-- PDF/Word export functionality
-"""
+from kaithi_drishyam.web.exporter import DocumentExporter
 
-__all__: list[str] = []
+__all__ = ["DocumentExporter"]

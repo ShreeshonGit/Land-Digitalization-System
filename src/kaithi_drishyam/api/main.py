@@ -1,0 +1,149 @@
+﻿"""FastAPI REST API Server for Kaithi-Drishyam."""
+
+from __future__ import annotations
+
+import io
+import time
+from pathlib import Path
+from typing import Dict, Any, Optional
+
+import cv2
+import numpy as np
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from loguru import logger
+
+from kaithi_drishyam.config import settings
+from kaithi_drishyam.pipeline import DocumentPipeline, DocumentResult
+
+
+app = FastAPI(
+    title="Kaithi-Drishyam OCR API",
+    description="REST API for historical Kaithi script land record digitization and Hindi modernization",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Global pipeline singleton instance
+_pipeline: Optional[DocumentPipeline] = None
+
+
+def get_pipeline() -> DocumentPipeline:
+    global _pipeline
+    if _pipeline is None:
+        _pipeline = DocumentPipeline(use_gpu=settings.use_gpu, use_bhashini_denoiser=False)
+    return _pipeline
+
+
+class TextLineResponse(BaseModel):
+    bounding_box: tuple[int, int, int, int]
+    reading_order: int
+    confidence: float
+
+
+class ProcessResponse(BaseModel):
+    status: str = "success"
+    filename: str
+    detected_lines_count: int
+    raw_kaithi_text: str
+    devanagari_text: str
+    modern_hindi_text: str
+    legal_term_mappings: dict[str, str]
+    mean_confidence: float
+    processing_time_sec: float
+    detected_lines: list[TextLineResponse]
+
+
+@app.get("/health")
+def health_check():
+    """Health check endpoint."""
+    return {
+        "status": "healthy",
+        "service": "kaithi-drishyam",
+        "version": "0.1.0",
+        "device": settings.device,
+    }
+
+
+@app.post("/process", response_model=ProcessResponse)
+async def process_document(
+    file: UploadFile = File(...),
+    apply_deskew: bool = Form(default=True),
+    apply_denoising: bool = Form(default=True),
+    apply_modernization: bool = Form(default=True),
+):
+    """Upload and digitize a historical Kaithi document image."""
+    supported_suffixes = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+    file_suffix = Path(file.filename or "doc.png").suffix.lower()
+    if file_suffix not in supported_suffixes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported format '{file_suffix}'. Supported: {list(supported_suffixes)}",
+        )
+
+    try:
+        content = await file.read()
+        file_size_mb = len(content) / (1024 * 1024)
+        if file_size_mb > settings.max_image_size_mb:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Image size {file_size_mb:.1f}MB exceeds limit {settings.max_image_size_mb}MB",
+            )
+
+        nparr = np.frombuffer(content, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if img is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Could not decode image file.",
+            )
+
+        pipeline = get_pipeline()
+        doc_result = pipeline.process(
+            image=img,
+            apply_deskew=apply_deskew,
+            apply_denoising=apply_denoising,
+            apply_modernization=apply_modernization,
+        )
+
+        detected_lines = [
+            TextLineResponse(
+                bounding_box=line.bounding_box,
+                reading_order=line.reading_order,
+                confidence=line.confidence_score,
+            )
+            for line in doc_result.processed_lines
+        ]
+
+        raw_kaithi = "\n".join(r.kaithi_text for r in doc_result.recognition_results)
+        devanagari = doc_result.transliteration_result.devanagari_text
+        modern_hindi = doc_result.final_text
+
+        return ProcessResponse(
+            filename=file.filename or "document",
+            detected_lines_count=len(doc_result.processed_lines),
+            raw_kaithi_text=raw_kaithi,
+            devanagari_text=devanagari,
+            modern_hindi_text=modern_hindi,
+            legal_term_mappings=doc_result.transliteration_result.legal_term_mappings,
+            mean_confidence=doc_result.accuracy_metrics.get("mean_confidence", 0.0),
+            processing_time_sec=doc_result.processing_time,
+            detected_lines=detected_lines,
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error processing image: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Internal document processing error: {str(e)}",
+        )

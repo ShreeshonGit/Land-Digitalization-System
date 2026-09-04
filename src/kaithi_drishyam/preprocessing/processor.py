@@ -171,8 +171,14 @@ class DocumentProcessor:
         # Calculate angles of detected lines
         angles = []
         for line in lines:
-            x1, y1, x2, y2 = line[0]
-            angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
+            pts = line[0] if len(line.shape) > 1 and line.shape[0] == 1 else line
+            if len(pts) == 4:
+                x1, y1, x2, y2 = pts
+            elif len(line) == 4:
+                x1, y1, x2, y2 = line
+            else:
+                continue
+            angle = np.degrees(np.arctan2(float(y2 - y1), float(x2 - x1)))
             # Normalize to [-45, 45] range
             if angle < -45:
                 angle += 90

@@ -1,11 +1,5 @@
-"""
-REST API module for Kaithi-Drishyam.
+﻿"""REST API module for Kaithi-Drishyam."""
 
-This module provides:
-- FastAPI-based REST endpoints
-- Image upload and processing
-- JSON response formatting
-- Error handling and rate limiting
-"""
+from kaithi_drishyam.api.main import app, get_pipeline, ProcessResponse
 
-__all__: list[str] = []
+__all__ = ["app", "get_pipeline", "ProcessResponse"]

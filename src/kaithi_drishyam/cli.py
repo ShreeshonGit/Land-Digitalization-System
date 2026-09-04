@@ -82,9 +82,33 @@ def main() -> int:
 
 def _process_document(args: argparse.Namespace) -> int:
     """Process a single document image."""
+    import json
+    from kaithi_drishyam.pipeline import DocumentPipeline
+
     logger.info(f"Processing document: {args.image}")
-    # TODO: Implement document processing pipeline
-    logger.warning("Document processing not yet implemented")
+    pipeline = DocumentPipeline(use_gpu=False, use_bhashini_denoiser=False)
+    result = pipeline.process(args.image)
+
+    if args.format == "json":
+        output_data = {
+            "file": str(args.image),
+            "lines_detected": len(result.processed_lines),
+            "devanagari_text": result.transliteration_result.devanagari_text,
+            "modern_hindi_text": result.final_text,
+            "legal_mappings": result.transliteration_result.legal_term_mappings,
+            "processing_time_sec": result.processing_time,
+        }
+        output_str = json.dumps(output_data, ensure_ascii=False, indent=2)
+    else:
+        output_str = result.final_text
+
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(output_str, encoding="utf-8")
+        logger.info(f"Results written to {args.output}")
+    else:
+        print(output_str)
+
     return 0
 
 
@@ -104,17 +128,43 @@ def _start_server(args: argparse.Namespace) -> int:
 
 def _train_model(args: argparse.Namespace) -> int:
     """Train the CRNN model."""
+    from kaithi_drishyam.recognition import SyntheticDataGenerator, CRNNTrainer, OCRDataset, collate_fn
+    from torch.utils.data import DataLoader
+
     logger.info(f"Training model with data from: {args.data_dir}")
-    # TODO: Implement training pipeline
-    logger.warning("Model training not yet implemented")
+    generator = SyntheticDataGenerator(font_dir=args.data_dir / "fonts" if (args.data_dir / "fonts").exists() else None)
+    splits = generator.create_dataset(size=max(50, args.batch_size * 5))
+    
+    train_loader = DataLoader(OCRDataset(splits["train"]), batch_size=args.batch_size, shuffle=True, collate_fn=collate_fn)
+    val_loader = DataLoader(OCRDataset(splits["val"]), batch_size=args.batch_size, shuffle=False, collate_fn=collate_fn)
+    
+    trainer = CRNNTrainer()
+    for epoch in range(1, args.epochs + 1):
+        loss = trainer.train_epoch(train_loader)
+        metrics = trainer.evaluate(val_loader)
+        logger.info(f"Epoch {epoch}/{args.epochs} - Loss: {loss:.4f} - Val Loss: {metrics['val_loss']:.4f} - CER: {metrics['cer']:.4f}")
+    
+    checkpoint_path = args.data_dir / "models" / "kaithi_crnn.pt"
+    trainer.save_checkpoint(checkpoint_path)
+    logger.info(f"Model saved to {checkpoint_path}")
     return 0
 
 
 def _evaluate_model(args: argparse.Namespace) -> int:
     """Evaluate model accuracy."""
+    from kaithi_drishyam.recognition import CRNNTrainer, SyntheticDataGenerator, OCRDataset, collate_fn
+    from torch.utils.data import DataLoader
+
     logger.info(f"Evaluating model: {args.model}")
-    # TODO: Implement evaluation pipeline
-    logger.warning("Model evaluation not yet implemented")
+    trainer = CRNNTrainer()
+    trainer.load_checkpoint(args.model)
+
+    generator = SyntheticDataGenerator()
+    test_samples = generator.create_dataset(size=50)["test"]
+    test_loader = DataLoader(OCRDataset(test_samples), batch_size=8, shuffle=False, collate_fn=collate_fn)
+
+    metrics = trainer.evaluate(test_loader)
+    logger.info(f"Evaluation results - CER: {metrics['cer']:.4f} ({metrics['cer']*100:.1f}%), WER: {metrics['wer']:.4f} ({metrics['wer']*100:.1f}%)")
     return 0
 
 
