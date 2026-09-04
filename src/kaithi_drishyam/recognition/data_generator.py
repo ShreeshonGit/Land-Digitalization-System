@@ -34,11 +34,15 @@ class SyntheticDataGenerator:
     """
 
     DEFAULT_TERMS = [
-        # Common historical land and revenue records vocabulary
+        # Common historical land and revenue records vocabulary (Hindi)
         "मौजा", "खेसरा", "जमीन", "खाता", "रैयत", "जमाबंदी", "तौजी", "रकबा",
         "दखल", "चौहद्दी", "उत्तर", "दक्षिण", "पूरब", "पश्चिम", "काश्तकार",
         "लगान", "मालगुजारी", "परगना", "थाना", "जिला", "बटाईदार", "किस्तवार",
         "हकदार", "सदर", "खतियान", "दाखिल", "खारिज", "वारिसान", "इकरारनामा",
+        # Multilingual English Land Record terms
+        "Plot No", "Survey No", "Revenue Record", "District", "Village",
+        "Land Area", "Khasra", "Khata No", "Deed of Sale", "State Government",
+        "Bihar", "Uttar Pradesh", "Collectorate", "Stamp Duty", "Registration",
     ]
 
     def __init__(

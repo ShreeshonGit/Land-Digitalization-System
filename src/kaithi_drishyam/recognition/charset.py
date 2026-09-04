@@ -1,4 +1,4 @@
-﻿"""Kaithi script character set and vocabulary mapping for CTC decoding."""
+"""Kaithi script character set and vocabulary mapping for CTC decoding."""
 
 from __future__ import annotations
 
@@ -95,6 +95,9 @@ DEVANAGARI_CHARS = [
     "ा", "ि", "ी", "ु", "ू", "े", "ै", "ो", "ौ", "्", "ं", "ः", "ँ", "़",
 ]
 
+# English alphabet (lower and upper case) for multilingual OCR
+ENGLISH_CHARS = list("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
 COMMON_PUNCTUATION = [
     " ",
     ",",
@@ -103,6 +106,8 @@ COMMON_PUNCTUATION = [
     "/",
     "(",
     ")",
+    ":",
+    ";",
     "०", "१", "२", "३", "४", "५", "६", "७", "८", "९",  # Indic numerals
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",  # ASCII numerals
 ]
@@ -115,6 +120,7 @@ VOCABULARY: list[str] = (
     + KAITHI_VOWEL_SIGNS
     + KAITHI_SIGNS
     + DEVANAGARI_CHARS
+    + ENGLISH_CHARS
     + COMMON_PUNCTUATION
 )
 
