@@ -170,6 +170,11 @@ uploads/
 logs/
 *.log
 
+# Database
+*.db
+*.sqlite3
+
 # OS
 .DS_Store
 Thumbs.db
+

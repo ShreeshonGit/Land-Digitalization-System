@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     use_gpu: bool = Field(default=True)
     gpu_device_id: int = Field(default=0)
 
+    # Database Configuration (MySQL / SQLite fallback)
+    database_url: str = Field(default="sqlite:///data/land_records.db")
+    db_echo: bool = Field(default=False)
+
     @property
     def device(self) -> str:
         """Get PyTorch device string."""

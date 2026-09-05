@@ -1,4 +1,4 @@
-﻿"""End-to-end document processing pipeline for Kaithi script OCR and modernization."""
+"""End-to-end document processing pipeline for Kaithi script OCR and modernization."""
 
 from __future__ import annotations
 
@@ -43,6 +43,7 @@ class DocumentResult:
     accuracy_metrics: dict[str, float] = field(default_factory=dict)
     source_language_mode: str = "kaithi"
     page_count: int = 1
+    processed_image: Optional[ProcessedImage] = None
 
 
 class DocumentPipeline:
@@ -109,6 +110,7 @@ class DocumentPipeline:
         all_lines: list[TextLine] = []
         recognition_results: list[RecognitionResult] = []
         page_texts: list[str] = []
+        last_processed_img: Optional[ProcessedImage] = None
 
         for page_index, page_image in enumerate(loaded.pages):
             page_result = self._process_page(
@@ -122,6 +124,8 @@ class DocumentPipeline:
             all_lines.extend(page_result["text_lines"])
             recognition_results.extend(page_result["recognition_results"])
             page_texts.append(page_result["raw_text"])
+            if "processed_image" in page_result:
+                last_processed_img = page_result["processed_image"]
 
         full_text = "\n\n".join(page_texts).strip()
         resolved_mode = self._resolve_language_mode(language_mode, full_text)
@@ -172,6 +176,7 @@ class DocumentPipeline:
             accuracy_metrics=metrics,
             source_language_mode=resolved_mode,
             page_count=len(loaded.pages),
+            processed_image=last_processed_img,
         )
 
     def _process_page(
@@ -204,6 +209,8 @@ class DocumentPipeline:
                 if language_mode == "multilingual":
                     raise
                 logger.warning(f"Multilingual OCR unavailable, falling back to Kaithi CRNN: {exc}")
+
+
 
         # 1. Preprocessing
         processed_img = self.processor.preprocess_image(
@@ -242,6 +249,7 @@ class DocumentPipeline:
             "text_lines": text_lines,
             "recognition_results": recognition_results,
             "raw_text": full_kaithi_text,
+            "processed_image": processed_img,
         }
 
     def _resolve_language_mode(self, requested_mode: str, recognized_text: str) -> str:
@@ -294,6 +302,27 @@ class DocumentPipeline:
 
         self.device = "cuda:0" if self.use_gpu and torch.cuda.is_available() else "cpu"
         self.recognizer = KaithiCRNN()
+        
+        # Check for trained baseline/alphabet checkpoints
+        for candidate_path in [
+            settings.get_data_path("checkpoints/kaithi_crnn_baseline.pt"),
+            settings.get_data_path("checkpoints/kaithi_crnn_alphabets.pt"),
+            settings.get_data_path("checkpoints/kaithi_crnn_best.pt"),
+            Path("models/checkpoints/kaithi_crnn_baseline.pt"),
+            Path("models/checkpoints/kaithi_crnn_alphabets.pt"),
+            Path("models/checkpoints/kaithi_crnn_best.pt"),
+        ]:
+            if Path(candidate_path).exists():
+                try:
+                    ckpt = torch.load(candidate_path, map_location=self.device)
+                    state_dict = ckpt.get("model_state_dict", ckpt)
+                    self.recognizer.load_state_dict(state_dict, strict=False)
+                    logger.info(f"Loaded trained Kaithi CRNN checkpoint from: {candidate_path}")
+                    break
+                except Exception as exc:
+                    logger.warning(f"Could not load checkpoint from {candidate_path}: {exc}")
+
         self.recognizer.to(self.device)
         self.recognizer.eval()
         return self.recognizer
+

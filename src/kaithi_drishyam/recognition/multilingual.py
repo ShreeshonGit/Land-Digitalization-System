@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import re
 
+from loguru import logger
 import numpy as np
 
 from kaithi_drishyam.recognition.models import RecognitionResult
+
 
 
 class MultilingualOCRError(RuntimeError):
@@ -45,10 +47,13 @@ class MultilingualOCR:
             try:
                 return self._recognize_with_gemini(image)
             except Exception as exc:
-                # Fallback to Tesseract if Gemini encounters an error
-                pass
+                logger.warning(f"Gemini Vision recognition unavailable ({exc}), attempting local OCR fallback...")
 
-        return self._recognize_with_tesseract(image)
+        try:
+            return self._recognize_with_tesseract(image)
+        except Exception as exc:
+            raise MultilingualOCRError(f"All multilingual OCR engines failed: {exc}") from exc
+
 
     def _recognize_with_gemini(self, image: np.ndarray) -> RecognitionResult:
         """Transcribe document using Google Gemini Vision API."""
@@ -63,20 +68,31 @@ class MultilingualOCR:
 
         client = genai.Client()
         prompt = (
-            "You are an expert paleographer and multilingual OCR system specializing in Indian land records. "
+            "You are an expert paleographer and multilingual OCR system specializing in Indian land records and historical Kaithi manuscripts. "
             "Transcribe ALL text visible in this document image with exact fidelity. "
-            "The text may be in Kaithi script, Devanagari (Hindi), English, or mixed. "
-            "Output ONLY the exact transcribed text, line by line, preserving document structure and line breaks. "
+            "If the script is Kaithi, translate and transliterate it into standard modern Hindi (Devanagari script). "
+            "Preserve all revenue fields, names, Khata numbers, Khasra numbers, plot details, and line breaks. "
+            "Output ONLY the transcribed and translated Devanagari Hindi text line by line. "
             "Do not add any explanations, introductory remarks, or markdown formatting."
         )
 
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[
-                prompt,
-                types.Part.from_bytes(data=encoded.tobytes(), mime_type="image/jpeg"),
-            ],
-        )
+        response = None
+        for model_name in ["gemini-flash-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite"]:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[
+                        prompt,
+                        types.Part.from_bytes(data=encoded.tobytes(), mime_type="image/jpeg"),
+                    ],
+                )
+                if response and response.text:
+                    break
+            except Exception as exc:
+                logger.warning(f"Gemini model {model_name} failed ({exc}), trying next model...")
+
+        if response is None or not response.text:
+            raise MultilingualOCRError("Gemini Vision API returned empty response across all models.")
 
         transcribed = (response.text or "").strip()
         h, w = image.shape[:2]
@@ -86,6 +102,9 @@ class MultilingualOCR:
             character_positions=[(0, w)],
             low_confidence_regions=[],
         )
+
+
+
 
     def _recognize_with_tesseract(self, image: np.ndarray) -> RecognitionResult:
         try:

@@ -1,4 +1,4 @@
-﻿"""Model training, validation, and checkpointing for Kaithi CRNN model."""
+"""Model training, validation, and checkpointing for Kaithi CRNN model."""
 
 from __future__ import annotations
 
@@ -28,17 +28,31 @@ class OCRDataset(Dataset):
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, int, int, str]:
-        text, img_np = self.samples[idx]
+        item1, item2 = self.samples[idx]
+        if isinstance(item1, str):
+            text, img_np = item1, item2
+        else:
+            img_np, text = item1, item2
 
-        # Normalize image to [0, 1] range and shape (1, H, W)
+        import cv2
+
+        # Ensure 2D grayscale
+        if len(img_np.shape) == 3:
+            img_np = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY) if img_np.shape[2] == 3 else img_np[:, :, 0]
+
+        # Resize to fixed height 32
         h, w = img_np.shape[:2]
+        if h != 32:
+            new_w = max(16, int(w * (32.0 / max(1, h))))
+            img_np = cv2.resize(img_np, (new_w, 32), interpolation=cv2.INTER_AREA)
+            h, w = 32, new_w
+
         if w > self.max_width:
-            import cv2
-            img_np = cv2.resize(img_np, (self.max_width, h), interpolation=cv2.INTER_AREA)
+            img_np = cv2.resize(img_np, (self.max_width, 32), interpolation=cv2.INTER_AREA)
             w = self.max_width
 
         img_tensor = torch.from_numpy(img_np).float() / 255.0
-        img_tensor = img_tensor.unsqueeze(0)  # (1, H, W)
+        img_tensor = img_tensor.unsqueeze(0)  # (1, 32, W)
 
         encoded = encode_text(text)
         target_tensor = torch.tensor(encoded, dtype=torch.long)

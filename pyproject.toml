@@ -53,6 +53,10 @@ dependencies = [
     "PyMuPDF>=1.24.0",
     "pytesseract>=0.3.10",
 
+    # Database (SQLite default, MySQL production via KAITHI_DB_URL)
+    "sqlalchemy>=2.0.0",
+    "pymysql>=1.1.0",
+
     # HTTP Client (for Bhashini API)
     "httpx>=0.24.0",
     "aiofiles>=23.0.0",
@@ -69,18 +73,13 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    # Testing
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
     "pytest-asyncio>=0.21.0",
     "hypothesis>=6.82.0",
-
-    # Code Quality
     "ruff>=0.0.280",
     "mypy>=1.4.0",
     "pre-commit>=3.3.0",
-
-    # Type Stubs
     "types-Pillow>=10.0.0",
     "types-tqdm>=4.65.0",
 ]
@@ -108,17 +107,13 @@ where = ["src"]
 [tool.setuptools.package-data]
 "kaithi_drishyam" = ["py.typed", "data/*.json"]
 
-# Pytest Configuration
 [tool.pytest.ini_options]
+pythonpath = ["src"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 python_functions = ["test_*"]
 python_classes = ["Test*"]
-addopts = [
-    "-v",
-    "--tb=short",
-    "--strict-markers",
-]
+addopts = ["-v", "--tb=short", "--strict-markers"]
 markers = [
     "unit: Unit tests",
     "integration: Integration tests",
@@ -127,7 +122,6 @@ markers = [
 ]
 asyncio_mode = "auto"
 
-# Coverage Configuration
 [tool.coverage.run]
 source = ["src/kaithi_drishyam"]
 branch = true
@@ -141,30 +135,18 @@ exclude_lines = [
     "if TYPE_CHECKING:",
 ]
 
-# Ruff Configuration
 [tool.ruff]
 target-version = "py39"
 line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = [
-    "E",   # pycodestyle errors
-    "W",   # pycodestyle warnings
-    "F",   # Pyflakes
-    "I",   # isort
-    "B",   # flake8-bugbear
-    "C4",  # flake8-comprehensions
-    "UP",  # pyupgrade
-]
-ignore = [
-    "E501",  # line too long (handled by formatter)
-]
+select = ["E", "W", "F", "I", "B", "C4", "UP"]
+ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["kaithi_drishyam"]
 
-# MyPy Configuration
 [tool.mypy]
 python_version = "3.9"
 warn_return_any = true
@@ -173,11 +155,5 @@ disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = [
-    "cv2.*",
-    "albumentations.*",
-    "kenlm.*",
-    "torch.*",
-    "torchvision.*",
-]
+module = ["cv2.*", "albumentations.*", "kenlm.*", "torch.*", "torchvision.*"]
 ignore_missing_imports = true

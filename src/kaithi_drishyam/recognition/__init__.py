@@ -1,4 +1,4 @@
-﻿"""Recognition module for Kaithi script OCR.
+"""Recognition module for Kaithi script OCR.
 
 Provides:
 - KaithiCRNN model architecture (ResNet CNN + Bi-LSTM + CTC)
@@ -37,6 +37,10 @@ def __getattr__(name: str):
         from kaithi_drishyam.recognition import trainer
 
         return getattr(trainer, name)
+    if name in {"KAITHI_ALPHABET_MAP", "KaithiAlphabetGenerator"}:
+        from kaithi_drishyam.recognition import alphabet_dataset
+
+        return getattr(alphabet_dataset, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
@@ -55,4 +59,6 @@ __all__ = [
     "encode_text",
     "decode_indices",
     "VOCABULARY",
+    "KAITHI_ALPHABET_MAP",
+    "KaithiAlphabetGenerator",
 ]

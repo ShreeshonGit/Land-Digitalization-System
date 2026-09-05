@@ -1,6 +1,7 @@
-"""Command-line interface for Kaithi-Drishyam."""
+﻿"""Command-line interface for Kaithi-Drishyam."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -69,6 +70,15 @@ def main() -> int:
         "--model", type=Path, required=True, help="Path to model checkpoint"
     )
 
+    # Seed Database command
+    seed_parser = subparsers.add_parser("seed-db", help="Seed land records dataset into database")
+    seed_parser.add_argument(
+        "--csv", type=Path, default=None, help="Path to dataset CSV (default: data/raw/dataset 500.csv)"
+    )
+
+    # DB Stats command
+    subparsers.add_parser("db-stats", help="Show database record counts and review status")
+
     args = parser.parse_args()
 
     if args.command is None:
@@ -83,13 +93,16 @@ def main() -> int:
         return _train_model(args)
     elif args.command == "evaluate":
         return _evaluate_model(args)
+    elif args.command == "seed-db":
+        return _seed_database(args)
+    elif args.command == "db-stats":
+        return _db_stats(args)
 
     return 0
 
 
 def _process_document(args: argparse.Namespace) -> int:
     """Process a single document image."""
-    import json
     from kaithi_drishyam.pipeline import DocumentPipeline
 
     logger.info(f"Processing document: {args.image}")
@@ -144,8 +157,13 @@ def _start_server(args: argparse.Namespace) -> int:
 
 
 def _train_model(args: argparse.Namespace) -> int:
-    """Train the CRNN model."""
-    from kaithi_drishyam.recognition import SyntheticDataGenerator, CRNNTrainer, OCRDataset, collate_fn
+    """Train the CRNN recognition model."""
+    from kaithi_drishyam.recognition import (
+        CRNNTrainer,
+        SyntheticDataGenerator,
+        OCRDataset,
+        collate_fn,
+    )
     from torch.utils.data import DataLoader
 
     logger.info(f"Training model with data from: {args.data_dir}")
@@ -182,6 +200,34 @@ def _evaluate_model(args: argparse.Namespace) -> int:
 
     metrics = trainer.evaluate(test_loader)
     logger.info(f"Evaluation results - CER: {metrics['cer']:.4f} ({metrics['cer']*100:.1f}%), WER: {metrics['wer']:.4f} ({metrics['wer']*100:.1f}%)")
+    return 0
+
+
+def _seed_database(args: argparse.Namespace) -> int:
+    """Seed the database from CSV."""
+    from kaithi_drishyam.database.seeder import seed_records_from_csv
+    logger.info("Seeding land records database...")
+    total, inserted, skipped = seed_records_from_csv(csv_path=args.csv)
+    logger.info(f"Database seeding completed: {inserted} inserted, {skipped} skipped (Total {total} rows).")
+    return 0
+
+
+def _db_stats(args: argparse.Namespace) -> int:
+    """Display database statistics."""
+    from kaithi_drishyam.database.session import get_db_context, init_db
+    from kaithi_drishyam.database.repository import LandRecordRepository
+    init_db()
+    with get_db_context() as session:
+        repo = LandRecordRepository(session)
+        total = repo.count_records()
+        needs_review = repo.count_records(validation_status="Needs Review")
+        valid = repo.count_records(validation_status="Valid")
+        conflicts = repo.count_records(conflict_type="Ownership Mismatch") + repo.count_records(conflict_type="Area Mismatch")
+        logger.info("=== Database Statistics ===")
+        logger.info(f"Total Records: {total}")
+        logger.info(f"Valid Records: {valid}")
+        logger.info(f"Needs Review / Human Verification: {needs_review}")
+        logger.info(f"Conflict Records: {conflicts}")
     return 0
 
 
